@@ -1,0 +1,184 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+:root {
+    --game-width: 600px;
+    --game-height: 800px;
+    --paddle-width: 100px;
+    --paddle-height: 20px;
+    --ball-size: 15px;
+    --brick-width: 80px;
+    --brick-height: 30px;
+}
+
+body {
+    font-family: 'Press Start 2P', cursive;
+    background-color: #1a1a2e;
+    color: #e0e0e0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+}
+
+#game-container {
+    width: var(--game-width);
+    border: 3px solid #0f3460;
+    box-shadow: 0 0 20px rgba(12, 232, 223, 0.5);
+}
+
+#game-info {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 20px;
+    background-color: #16213e;
+    font-size: 1.2rem;
+    border-bottom: 3px solid #0f3460;
+}
+
+.info-item span {
+    margin-left: 10px;
+}
+
+#game-screen {
+    width: var(--game-width);
+    height: var(--game-height);
+    background-image: url('static/images/space_background.png');
+    background-size: cover;
+    position: relative;
+    overflow: hidden;
+}
+
+.bricks-container {
+    position: relative;
+    width: 100%;
+    height: 50%; /* 벽돌이 차지할 공간 */
+}
+
+.brick {
+    position: absolute;
+    width: var(--brick-width);
+    height: var(--brick-height);
+    border-radius: 5px;
+    box-sizing: border-box;
+    border: 1px solid #1a1a2e;
+}
+
+.brick-normal { background-color: #4a90e2; }
+.brick-strong { background-color: #f5a623; }
+.brick-strong.crack {
+    background-image: linear-gradient(rgba(0,0,0,0.3) 0 0),
+                      linear-gradient(45deg, #f5a623 25%, transparent 25%, transparent 75%, #f5a623 75%, #f5a623),
+                      linear-gradient(-45deg, #f5a623 25%, transparent 25%, transparent 75%, #f5a623 75%, #f5a623);
+    background-size: 10px 10px, 100% 100%, 100% 100%;
+}
+.brick-unbreakable { background-color: #7f8c8d; }
+.brick-item {
+    background-color: #9013fe;
+    text-align: center;
+    line-height: var(--brick-height);
+    font-size: 1.5rem;
+}
+.brick-item::after {
+    content: '★';
+    color: #ffd700;
+}
+
+
+#paddle {
+    position: absolute;
+    width: var(--paddle-width);
+    height: var(--paddle-height);
+    background-color: #e94560;
+    border-radius: 8px;
+    bottom: 30px;
+    left: calc(50% - var(--paddle-width) / 2);
+    box-shadow: 0 0 10px #e94560;
+}
+
+#ball {
+    position: absolute;
+    width: var(--ball-size);
+    height: var(--ball-size);
+    background-color: #ffffff;
+    border-radius: 50%;
+    bottom: 60px;
+    left: calc(50% - var(--ball-size) / 2);
+    box-shadow: 0 0 15px #ffffff;
+}
+
+.game-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    z-index: 10;
+}
+
+.hidden {
+    display: none;
+}
+
+.game-title {
+    font-size: 3rem;
+    color: #00ffcc;
+    text-shadow: 0 0 15px #00ffcc;
+    margin-bottom: 40px;
+}
+
+.congrats-message, .game-over-message {
+    font-size: 2.5rem;
+    color: #ffdd00;
+    text-shadow: 0 0 15px #ffdd00;
+    margin-bottom: 30px;
+    animation: pulse 1.5s infinite;
+}
+
+.game-over-message {
+    color: #ff4757;
+    text-shadow: 0 0 15px #ff4757;
+}
+
+.game-button {
+    font-family: 'Press Start 2P', cursive;
+    font-size: 1.2rem;
+    padding: 15px 30px;
+    border: 2px solid #e0e0e0;
+    background-color: transparent;
+    color: #e0e0e0;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.game-button:hover {
+    background-color: #e0e0e0;
+    color: #1a1a2e;
+    box-shadow: 0 0 20px #e0e0e0;
+}
+
+/* 아주 간단한 폭죽 효과 예시 */
+.fireworks {
+    /* 실제 폭죽 효과는 JS로 구현하는 것이 일반적입니다. */
+    /* CSS만으로는 한계가 있어 간단한 반짝임 효과로 대체합니다. */
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    z-index: -1;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>브레이크 아웃: 이볼루션</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="game-container">
+        <!-- 실시간 게임 정보 표시줄 -->
+        <header class="game-hud">
+            <div class="hud-item">
+                <span>STAGE</span>
+                <span id="stage-value">1</span>
+            </div>
+            <div class="hud-item">
+                <span>SCORE</span>
+                <span id="score-value">0</span>
+            </div>
+            <div class="hud-item">
+                <span>LIVES</span>
+                <span id="lives-value">3</span>
+            </div>
+        </header>
+
+        <!-- 실제 게임이 진행되는 화면 -->
+        <main class="game-screen">
+            <div class="blocks-container">
+                <!-- JS로 동적 생성될 블록 예시 -->
+                <div class="block block-normal"></div>
+                <div class="block block-strong-1"></div>
+                <div class="block block-item"></div>
+                <div class="block block-unbreakable"></div>
+                <div class="block block-normal"></div>
+                <div class="block block-strong-2"></div>
+                <div class="block block-special-bomb"></div>
+                <div class="block block-normal"></div>
+                <div class="block block-normal"></div>
+                <div class="block block-item"></div>
+            </div>
+            <div class="ball" id="ball"></div>
+            <div class="paddle" id="paddle"></div>
+        </main>
+
+        <!-- 각종 UI 오버레이 화면들 -->
+
+        <!-- 1. 타이틀 화면 -->
+        <div id="title-screen" class="game-overlay">
+            <h1 class="game-title">BREAKOUT<br>EVOLUTION</h1>
+            <button id="start-game-btn" class="btn">GAME START</button>
+            <button id="continue-game-btn" class="btn btn-secondary">CONTINUE</button>
+            <button id="settings-btn" class="btn btn-secondary">SETTINGS</button>
+        </div>
+
+        <!-- 2. 게임 오버 화면 -->
+        <div id="game-over-screen" class="game-overlay" style="display: none;">
+            <h2 class="overlay-title">GAME OVER</h2>
+            <p class="final-score-display">FINAL SCORE: <span id="final-score">0</span></p>
+            <button id="retry-btn" class="btn">RETRY</button>
+            <button id="go-to-title-btn-gameover" class="btn btn-secondary">TITLE SCREEN</button>
+        </div>
+
+        <!-- 3. 스테이지 클리어 화면 -->
+        <div id="stage-clear-screen" class="game-overlay" style="display: none;">
+            <h2 class="overlay-title">STAGE CLEAR!</h2>
+            <div class="fireworks"></div> <!-- JS/CSS로 폭죽 효과 구현 영역 -->
+            <button id="next-stage-btn" class="btn">NEXT STAGE</button>
+        </div>
+
+        <!-- 4. 일시정지 메뉴 -->
+        <div id="pause-menu" class="game-overlay" style="display: none;">
+            <h2 class="overlay-title">PAUSED</h2>
+            <button id="resume-game-btn" class="btn">RESUME</button>
+            <button id="restart-level-btn" class="btn btn-secondary">RESTART</button>
+            <button id="go-to-title-btn-pause" class="btn btn-secondary">TITLE SCREEN</button>
+        </div>
+
+    </div>
+</body>
+</html>

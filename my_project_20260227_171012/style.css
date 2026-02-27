@@ -1,0 +1,135 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+
+:root {
+    --primary-color: #4a90e2;
+    --secondary-color: #f5f7fa;
+    --text-color: #333;
+    --border-color: #e0e0e0;
+    --header-bg: #ffffff;
+    --footer-bg: #333;
+    --footer-text: #ffffff;
+    --card-bg: #ffffff;
+    --code-bg: #2d2d2d;
+    --code-text: #f8f8f2;
+    --button-bg: #4a90e2;
+    --button-hover-bg: #357abd;
+    --message-bg: #e1f5fe;
+    --message-text: #01579b;
+}
+
+body {
+    font-family: 'Noto Sans KR', sans-serif;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    background-color: var(--secondary-color);
+    color: var(--text-color);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.container {
+    width: 100%;
+    max-width: 960px;
+    margin: 20px;
+    background-color: var(--card-bg);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.header {
+    background-color: var(--header-bg);
+    padding: 20px 30px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.header h1 {
+    margin: 0;
+    color: var(--primary-color);
+    font-size: 24px;
+}
+
+.header p {
+    margin: 5px 0 0;
+    font-size: 14px;
+    color: #666;
+}
+
+.main-content {
+    padding: 30px;
+}
+
+.card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 25px;
+}
+
+.card h2 {
+    margin-top: 0;
+    border-bottom: 2px solid var(--primary-color);
+    padding-bottom: 10px;
+    font-size: 20px;
+}
+
+.solution-box {
+    background-color: var(--secondary-color);
+    border-left: 4px solid var(--primary-color);
+    padding: 15px;
+    border-radius: 4px;
+}
+
+pre {
+    background-color: var(--code-bg);
+    color: var(--code-text);
+    padding: 15px;
+    border-radius: 5px;
+    overflow-x: auto;
+    font-family: 'D2Coding', 'Courier New', Courier, monospace;
+    font-size: 14px;
+}
+
+code {
+    font-family: inherit;
+}
+
+.btn {
+    display: inline-block;
+    background-color: var(--button-bg);
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 500;
+    transition: background-color 0.3s ease;
+}
+
+.btn:hover {
+    background-color: var(--button-hover-bg);
+}
+
+.message-box {
+    margin-top: 15px;
+    padding: 10px;
+    background-color: var(--message-bg);
+    color: var(--message-text);
+    border-radius: 4px;
+    border: 1px solid #b3e5fc;
+    min-height: 20px;
+    font-weight: 500;
+}
+
+.footer {
+    background-color: var(--footer-bg);
+    color: var(--footer-text);
+    text-align: center;
+    padding: 15px;
+    font-size: 14px;
+}

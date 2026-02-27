@@ -1,0 +1,506 @@
+# [MODIFIED] /output/frontend/js/effects/StatusEffects.js
+class StatusEffect {
+    constructor(name, duration) {
+        this.name = name;
+        this.duration = duration;
+    }
+    onApply(target) {}
+    onTurnStart(target) {} // 턴 시작 시 효과를 위한 메소드 추가
+    onTurnEnd(target) {
+        this.duration--;
+    }
+    stack(duration) {
+        this.duration += duration;
+    }
+}
+
+class Poison extends StatusEffect {
+    constructor(duration) {
+        super('Poison', duration);
+    }
+
+    onTurnEnd(target) {
+        target.takeDirectDamage(this.duration); // 중독 데미지는 방어도를 무시
+        super.onTurnEnd(target); // 지속시간 1 감소
+    }
+}
+
+class Vulnerable extends StatusEffect {
+    constructor(duration) {
+        super('Vulnerable', duration);
+    }
+}
+
+// '일곱 난쟁이' 효과를 위한 새로운 클래스
+class DwarvesProtection extends StatusEffect {
+    constructor(value) {
+        // 이 효과는 지속시간이 아닌 고정값(value)을 가짐
+        // 부모 클래스의 duration을 value처럼 활용
+        super('DwarvesProtection', value); 
+    }
+
+    // 턴 종료 시 지속시간이 감소하지 않도록 오버라이드
+    onTurnEnd(target) {
+        // 아무것도 하지 않음 (사라지지 않는 효과)
+    }
+
+    // 턴 시작 시 효과 발동
+    onTurnStart(target) {
+        target.gainBlock(this.duration); // duration이 방어도 값으로 사용됨
+    }
+    
+    // 중첩될 경우 value(duration)를 합산
+    stack(value) {
+        this.duration += value;
+    }
+}
+
+
+export { Poison, Vulnerable, DwarvesProtection };
+
+# [MODIFIED] /output/frontend/js/effects/StatusEffectManager.js
+class StatusEffectManager {
+    constructor(owner) {
+        this.owner = owner;
+        this.effects = [];
+    }
+
+    apply(effect) {
+        const existingEffect = this.effects.find(e => e.name === effect.name);
+        if (existingEffect) {
+            existingEffect.stack(effect.duration);
+        } else {
+            this.effects.push(effect);
+            effect.onApply(this.owner);
+        }
+    }
+
+    has(effectName) {
+        return this.effects.some(e => e.name === effectName);
+    }
+
+    // 턴 시작 시 발동하는 효과들을 처리하는 메소드 추가
+    onTurnStart() {
+        this.effects.forEach(effect => effect.onTurnStart(this.owner));
+    }
+
+    onTurnEnd() {
+        this.effects.forEach(effect => effect.onTurnEnd(this.owner));
+        // 지속시간이 0 이하인 효과 제거
+        this.effects = this.effects.filter(effect => effect.duration > 0);
+    }
+}
+
+export default StatusEffectManager;
+
+# [MODIFIED] /output/frontend/js/Player.js
+import StatusEffectManager from './effects/StatusEffectManager.js';
+import { Deck, DiscardPile, Hand } from './CardPiles.js';
+
+class Player {
+    constructor(name, maxHp, maxEnergy) {
+        this.name = name;
+        this.maxHp = maxHp;
+        this.hp = maxHp;
+        this.block = 0;
+        this.persistentBlock = 0; // 턴이 지나도 유지되는 방어도
+        this.maxEnergy = maxEnergy;
+        this.energy = maxEnergy;
+        this.statusEffectManager = new StatusEffectManager(this);
+        this.isPlayer = true;
+
+        this.drawPile = new Deck();
+        this.hand = new Hand();
+        this.discardPile = new DiscardPile();
+    }
+
+    buildDeck(cardDataArray) {
+        this.drawPile.addCards(cardDataArray);
+    }
+
+    drawInitialHand() {
+        this.draw(5);
+    }
+
+    startTurn() {
+        this.energy = this.maxEnergy;
+        this.block = 0; // 일반 방어도는 매 턴 초기화
+        this.statusEffectManager.onTurnStart(); // 턴 시작 효과 처리
+        this.draw(1);
+    }
+
+    endTurn() {
+        this.hand.moveAllCardsTo(this.discardPile);
+        this.statusEffectManager.onTurnEnd();
+    }
+
+    draw(amount) {
+        for (let i = 0; i < amount; i++) {
+            if (this.drawPile.isEmpty()) {
+                if (this.discardPile.isEmpty()) {
+                    break; // 더 이상 뽑을 카드가 없음
+                }
+                this.discardPile.moveAllCardsTo(this.drawPile);
+                this.drawPile.shuffle();
+            }
+            const card = this.drawPile.draw();
+            this.hand.add(card);
+        }
+    }
+
+    playCard(card) {
+        this.energy -= card.cost;
+        this.hand.remove(card);
+        this.discardPile.add(card);
+    }
+
+    takeDamage(amount) {
+        // 일반 방어도로 먼저 피해 흡수
+        const damageToBlock = Math.min(this.block, amount);
+        this.block -= damageToBlock;
+        let remainingDamage = amount - damageToBlock;
+
+        // 남은 피해가 있다면 영구 방어도로 흡수
+        if (remainingDamage > 0) {
+            const damageToPersistentBlock = Math.min(this.persistentBlock, remainingDamage);
+            this.persistentBlock -= damageToPersistentBlock;
+            remainingDamage -= damageToPersistentBlock;
+        }
+        
+        this.hp = Math.max(0, this.hp - remainingDamage);
+    }
+    
+    takeDirectDamage(amount) {
+        this.hp = Math.max(0, this.hp - amount);
+    }
+
+    gainBlock(amount) {
+        this.block += amount;
+    }
+
+    gainPersistentBlock(amount) {
+        this.persistentBlock += amount;
+    }
+
+    heal(amount) {
+        this.hp = Math.min(this.maxHp, this.hp + amount);
+    }
+}
+
+export default Player;
+
+# [MODIFIED] /output/frontend/js/Enemy.js
+import StatusEffectManager from './effects/StatusEffectManager.js';
+
+class Enemy {
+    constructor(name, maxHp, intentType) {
+        this.name = name;
+        this.maxHp = maxHp;
+        this.hp = maxHp;
+        this.block = 0;
+        this.persistentBlock = 0; // 턴이 지나도 유지되는 방어도
+        this.intentType = intentType; // 'attack', 'defend', 'debuff', etc.
+        this.nextAction = null;
+        this.statusEffectManager = new StatusEffectManager(this);
+        this.isPlayer = false;
+    }
+
+    determineNextAction() {
+        // 현재는 단순한 공격 패턴만 구현
+        this.nextAction = { type: 'attack', damage: 10 };
+    }
+
+    startTurn() {
+        this.block = 0; // 일반 방어도 초기화
+        this.statusEffectManager.onTurnStart();
+    }
+    
+    endTurn() {
+        this.statusEffectManager.onTurnEnd();
+    }
+
+    takeDamage(amount) {
+        const damageToBlock = Math.min(this.block, amount);
+        this.block -= damageToBlock;
+        let remainingDamage = amount - damageToBlock;
+
+        if (remainingDamage > 0) {
+            const damageToPersistentBlock = Math.min(this.persistentBlock, remainingDamage);
+            this.persistentBlock -= damageToPersistentBlock;
+            remainingDamage -= damageToPersistentBlock;
+        }
+        
+        this.hp = Math.max(0, this.hp - remainingDamage);
+    }
+    
+    takeDirectDamage(amount) {
+        this.hp = Math.max(0, this.hp - amount);
+    }
+
+    gainBlock(amount) {
+        this.block += amount;
+    }
+
+    gainPersistentBlock(amount) {
+        this.persistentBlock += amount;
+    }
+}
+
+export default Enemy;
+
+# [MODIFIED] /output/frontend/js/UIManager.js
+class UIManager {
+    constructor() {
+        // DOM 요소 캐싱
+        this.playerHpEl = document.getElementById('player-hp');
+        this.playerBlockEl = document.getElementById('player-block');
+        this.currentEnergyEl = document.getElementById('current-energy');
+        this.maxEnergyEl = document.getElementById('max-energy');
+        this.handContainer = document.getElementById('hand-container');
+        this.deckCountEl = document.getElementById('deck-count');
+        this.discardCountEl = document.getElementById('discard-count');
+        this.endTurnBtn = document.getElementById('end-turn-btn');
+
+        this.enemyHpEl = document.getElementById('enemy-hp');
+        this.enemyBlockEl = document.getElementById('enemy-block');
+        this.enemyNameEl = document.getElementById('enemy-name');
+        this.enemyIntentEl = document.getElementById('enemy-intent');
+        this.enemyStatusEffectsEl = document.getElementById('enemy-status-effects');
+        this.playerStatusEffectsEl = document.getElementById('player-status-effects');
+
+        this.combatManager = null;
+    }
+
+    setCombatManager(manager) {
+        this.combatManager = manager;
+    }
+
+    setEndTurnCallback(callback) {
+        this.endTurnBtn.addEventListener('click', callback);
+    }
+
+    updateAll(player, enemy) {
+        this.updatePlayerStats(player);
+        this.updateEnemyStats(enemy);
+        this.renderHand(player.hand.cards, player);
+        this.updatePiles(player);
+    }
+
+    updatePlayerStats(player) {
+        this.playerHpEl.textContent = `${player.hp} / ${player.maxHp}`;
+        this.playerBlockEl.textContent = player.block + player.persistentBlock;
+        this.currentEnergyEl.textContent = player.energy;
+        this.maxEnergyEl.textContent = player.maxEnergy;
+        this.renderStatusEffects(this.playerStatusEffectsEl, player.statusEffectManager.effects);
+    }
+
+    updateEnemyStats(enemy) {
+        const totalBlock = enemy.block + enemy.persistentBlock;
+        this.enemyNameEl.textContent = enemy.name;
+        this.enemyHpEl.textContent = `${enemy.hp} / ${enemy.maxHp}`;
+        this.enemyBlockEl.style.display = totalBlock > 0 ? 'block' : 'none';
+        this.enemyBlockEl.textContent = totalBlock;
+        this.updateEnemyIntent(enemy.nextAction);
+        this.renderStatusEffects(this.enemyStatusEffectsEl, enemy.statusEffectManager.effects);
+    }
+
+    updateEnemyIntent(action) {
+        if (action) {
+            this.enemyIntentEl.textContent = `다음 행동: 공격 ${action.damage}`;
+        } else {
+            this.enemyIntentEl.textContent = '';
+        }
+    }
+
+    renderHand(hand, player) {
+        this.handContainer.innerHTML = '';
+        hand.forEach(card => {
+            const cardEl = this.createCardElement(card);
+            cardEl.addEventListener('click', () => {
+                if (this.combatManager) {
+                    // 적을 기본 타겟으로 설정
+                    this.combatManager.playCard(card, this.combatManager.enemy);
+                }
+            });
+            this.handContainer.appendChild(cardEl);
+        });
+        this.updatePlayableCards(hand, player.energy);
+    }
+    
+    updatePlayableCards(hand, energy) {
+        const cards = this.handContainer.querySelectorAll('.card');
+        cards.forEach((cardEl, index) => {
+            if (hand[index] && hand[index].cost <= energy) {
+                cardEl.classList.add('playable');
+            } else {
+                cardEl.classList.remove('playable');
+            }
+        });
+    }
+
+    updatePiles(player) {
+        this.deckCountEl.textContent = player.drawPile.cards.length;
+        this.discardCountEl.textContent = player.discardPile.cards.length;
+    }
+
+    createCardElement(card) {
+        const el = document.createElement('div');
+        const rarityColor = {
+            'Common': 'border-gray-400',
+            'Rare': 'border-blue-500',
+            'Epic': 'border-purple-600'
+        }[card.rarity] || 'border-gray-400';
+
+        el.className = `card ${rarityColor}`;
+        el.innerHTML = `
+            <div class="card-header">
+                <span class="card-name">${card.name}</span>
+                <span class="card-cost">${card.cost}</span>
+            </div>
+            <div class="card-description">${card.description}</div>
+            <div class="card-type">${card.type}</div>
+        `;
+        return el;
+    }
+
+    renderStatusEffects(container, effects) {
+        container.innerHTML = '';
+        for (const effect of effects) {
+            const effectEl = document.createElement('div');
+            // DwarvesProtection은 값이 중요하므로 value(duration)를 표시
+            const text = effect.name === 'DwarvesProtection' ? `${effect.name} ${effect.duration}` : `${effect.name} ${effect.duration}`;
+            effectEl.className = 'bg-gray-700 px-2 py-1 rounded text-xs';
+            effectEl.textContent = text;
+            container.appendChild(effectEl);
+        }
+    }
+}
+
+export default UIManager;
+
+# [MODIFIED] /output/frontend/js/CombatManager.js
+import { AttackAction, GainBlockAction } from './actions/Actions.js';
+import { Poison, Vulnerable, DwarvesProtection } from './effects/StatusEffects.js';
+
+class CombatManager {
+    constructor(player, enemy, uiManager, animationManager) {
+        this.player = player;
+        this.enemy = enemy;
+        this.uiManager = uiManager;
+        this.animationManager = animationManager;
+        this.isPlayerTurn = true;
+
+        this.uiManager.setEndTurnCallback(this.endPlayerTurn.bind(this));
+    }
+
+    startCombat() {
+        this.player.drawPile.shuffle();
+        this.player.drawInitialHand();
+        this.startPlayerTurn();
+    }
+
+    startPlayerTurn() {
+        this.isPlayerTurn = true;
+        this.player.startTurn();
+        this.enemy.determineNextAction(); // 적의 다음 행동 결정
+        this.uiManager.updateAll(this.player, this.enemy);
+        this.uiManager.updatePlayableCards(this.player.hand.cards, this.player.energy);
+    }
+
+    endPlayerTurn() {
+        if (!this.isPlayerTurn) return;
+        this.isPlayerTurn = false;
+
+        this.player.endTurn();
+        this.uiManager.updateAll(this.player, this.enemy);
+
+        // 적 턴 시작
+        setTimeout(() => this.executeEnemyTurn(), 1000);
+    }
+
+    executeEnemyTurn() {
+        this.enemy.startTurn(); // 적 턴 시작 처리 (턴 시작 효과 등)
+
+        // 적의 행동 실행
+        const action = this.enemy.nextAction;
+        if (action.type === 'attack') {
+            AttackAction.execute(this.enemy, this.player, action.damage, this.animationManager);
+        }
+        
+        this.enemy.endTurn(); // 적 턴 종료 처리 (지속시간 감소 등)
+        this.uiManager.updateAll(this.player, this.enemy);
+
+        // 플레이어 턴 시작
+        setTimeout(() => this.startPlayerTurn(), 1000);
+    }
+
+    playCard(card, target) {
+        if (!this.isPlayerTurn || this.player.energy < card.cost) {
+            console.log("에너지가 부족하거나 플레이어 턴이 아닙니다.");
+            return;
+        }
+
+        this.player.playCard(card);
+        
+        // 카드 효과 처리
+        this.executeCardEffect(card, this.player, target);
+
+        this.uiManager.updateAll(this.player, this.enemy);
+        this.uiManager.updatePlayableCards(this.player.hand.cards, this.player.energy);
+    }
+
+    executeCardEffect(card, source, target) {
+        const effect = card.effect;
+        switch (effect.action) {
+            case 'dealDamage':
+                AttackAction.execute(source, target, effect.value, this.animationManager);
+                break;
+            case 'gainBlock':
+                GainBlockAction.execute(source, effect.value);
+                break;
+            case 'dealConditionalDamage': { // 기습 공격
+                const hasDebuff = target.statusEffectManager.effects.length > 0;
+                const damage = hasDebuff ? effect.value * effect.multiplier : effect.value;
+                AttackAction.execute(source, target, damage, this.animationManager);
+                break;
+            }
+            case 'healAndDraw': { // 할머니의 바구니
+                if (source.isPlayer) {
+                    source.heal(effect.heal);
+                    source.draw(effect.draw);
+                }
+                break;
+            }
+            case 'gainPersistentBlock': { // 벽돌 집 짓기
+                source.gainPersistentBlock(effect.value);
+                break;
+            }
+            case 'dealMultiHitDamage': { // 연타
+                for (let i = 0; i < effect.hits; i++) {
+                    // 다단히트 애니메이션이 너무 겹치지 않게 약간의 딜레이를 줄 수 있으나, 우선은 즉시 실행
+                    AttackAction.execute(source, target, effect.value, this.animationManager);
+                }
+                break;
+            }
+            case 'applyStatus': {
+                let statusEffect;
+                const statusTarget = (effect.status === 'DwarvesProtection') ? source : target;
+
+                if (effect.status === 'Poison') {
+                    statusEffect = new Poison(effect.value);
+                } else if (effect.status === 'Vulnerable') {
+                    statusEffect = new Vulnerable(effect.value);
+                } else if (effect.status === 'DwarvesProtection') {
+                    statusEffect = new DwarvesProtection(effect.value);
+                }
+                
+                if (statusEffect) {
+                    statusTarget.statusEffectManager.apply(statusEffect);
+                }
+                break;
+            }
+        }
+    }
+}
+
+export default CombatManager;

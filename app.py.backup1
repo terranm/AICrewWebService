@@ -1,0 +1,264 @@
+# 🚨 [가장 중요] 다른 라이브러리 임포트 전에 이 부분부터 실행되어야 합니다!
+import os
+import signal
+
+# 1. CrewAI가 몰래 통계 수집하려다 뻗는 것을 원천 차단
+os.environ["OTEL_SDK_DISABLED"] = "true"
+os.environ["CREWAI_TELEMETRY_OPT_OUT"] = "true"
+
+# 2. 메인 스레드 신호 에러 방지 패치 (CrewAI 임포트 전에 덮어씌우기!)
+original_signal = signal.signal
+def patched_signal(signum, handler):
+    try:
+        return original_signal(signum, handler)
+    except ValueError:
+        pass # 에러가 나도 조용히 무시하고 넘어갑니다.
+signal.signal = patched_signal
+
+# ----------------------------------------------------
+# 3. 패치가 끝났으니 이제 안심하고 라이브러리들을 불러옵니다.
+# ----------------------------------------------------
+import sys
+import re
+import random
+import subprocess
+import threading
+import streamlit as st
+from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
+from datetime import datetime
+from dotenv import load_dotenv
+from crewai import Agent, Task, Crew, LLM
+from crewai.tools import tool
+from PIL import Image, ImageDraw
+
+# ==========================================
+# 0. 실시간 터미널 로그 가로채기 (출입증 완벽 부여 버전)
+# ==========================================
+class StreamlitLogPrinter:
+    """터미널 출력을 Streamlit 화면에 실시간으로 띄워주는 클래스"""
+    def __init__(self, st_container):
+        self.st_container = st_container
+        self.log_history = []
+        self.ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+        # 메인 화면의 '출입증(Context)'을 미리 복사해서 보관
+        self.main_ctx = get_script_run_ctx()
+
+    def write(self, data):
+        if not data.strip(): return
+        
+        # 💡 [핵심] 보조 작업자(Thread)가 글을 쓰려 할 때, 출입증이 없으면 목에 걸어줍니다.
+        if get_script_run_ctx() is None and self.main_ctx:
+            add_script_run_ctx(threading.current_thread(), self.main_ctx)
+            
+        clean_data = self.ansi_escape.sub('', data)
+        self.log_history.append(clean_data)
+        
+        # 브라우저 멈춤 방지를 위해 최근 30줄만 보여줌
+        display_text = "".join(self.log_history[-30:])
+        try:
+            self.st_container.code(display_text, language="log")
+        except Exception:
+            pass
+
+    def flush(self):
+        pass
+
+# ==========================================
+# 1. 웹 페이지 기본 세팅 및 환경 변수 설정
+# ==========================================
+st.set_page_config(page_title="나만의 AI 게임 스튜디오", page_icon="🎮", layout="wide")
+st.title("🎮 AI 크루 게임 개발 스튜디오")
+st.markdown("아이디어만 입력하세요. 기획부터 코딩, QA까지 AI가 알아서 게임을 만들어줍니다.")
+
+# 💡 CrewAI의 불필요한 원격 통계 수집 기능(Telemetry) 완전 차단
+os.environ["OTEL_SDK_DISABLED"] = "true" 
+os.environ["CREWAI_TELEMETRY_OPT_OUT"] = "true" 
+
+# 메인 화면 API 키 입력
+if "api_key_set" not in st.session_state:
+    st.session_state.api_key_set = False
+
+if not st.session_state.api_key_set:
+    st.info("💡 서비스를 시작하려면 Google Gemini API 키를 먼저 입력해주세요.")
+    user_api_key = st.text_input("🔑 Gemini API Key 입력 (입력 후 Enter)", type="password")
+    if user_api_key:
+        os.environ["GEMINI_API_KEY"] = user_api_key
+        os.environ["GOOGLE_API_KEY"] = user_api_key
+        st.session_state.api_key_set = True
+        st.rerun()
+    st.stop()
+
+# 세션 폴더 초기화
+if "project_folder" not in st.session_state:
+    current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+    st.session_state.project_folder = f"my_project_{current_time}"
+    os.makedirs(os.path.join(st.session_state.project_folder, "static", "images"), exist_ok=True)
+    os.makedirs(os.path.join(st.session_state.project_folder, "output"), exist_ok=True)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+# ==========================================
+# 2. 도구 및 AI 크루 설정 함수
+# ==========================================
+def get_ai_crew(user_prompt):
+    project_folder = st.session_state.project_folder
+    static_img_folder = os.path.join(project_folder, "static", "images")
+
+    @tool("Image Generator Tool")
+    def image_gen_tool(prompt: str, filename: str) -> str:
+        """설명에 맞는 임시 이미지를 생성합니다."""
+        random.seed(prompt)
+        color = (random.randint(150, 255), random.randint(150, 255), random.randint(150, 255))
+        img = Image.new('RGB', (300, 300), color)
+        ImageDraw.Draw(img).text((10, 140), f"{prompt[:20]}", fill=(50, 50, 50))
+        safe_filename = os.path.basename(filename)
+        if not safe_filename.lower().endswith(('.png', '.jpg', '.jpeg')): safe_filename += ".png"
+        file_path = os.path.join(static_img_folder, safe_filename)
+        img.save(file_path)
+        return f"이미지 생성 완료: static/images/{safe_filename}"
+
+    @tool("File Writer Tool")
+    def write_file_tool(filename: str, content: str) -> str:
+        """코드를 실제 파일로 저장합니다."""
+        folder_name = os.path.basename(project_folder)
+        if filename.startswith(f"{folder_name}/") or filename.startswith(f"{folder_name}\\"):
+            filename = filename[len(folder_name)+1:] 
+        file_path = os.path.abspath(os.path.join(project_folder, filename))
+        if not file_path.startswith(os.path.abspath(project_folder)): return "Error: 경로 이탈"
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        with open(file_path, 'w', encoding='utf-8') as f: f.write(content)
+        return f"[{filename}] 파일 저장 완료!"
+
+    @tool("File Read Tool")
+    def read_file_tool(filename: str) -> str:
+        """작성된 파일의 내용을 읽어옵니다."""
+        folder_name = os.path.basename(project_folder)
+        if filename.startswith(f"{folder_name}/") or filename.startswith(f"{folder_name}\\"):
+            filename = filename[len(folder_name)+1:]
+        file_path = os.path.abspath(os.path.join(project_folder, filename))
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f: return f.read()
+        except Exception as e: return f"Error: 파일을 읽을 수 없습니다. ({e})"
+
+    gemini_llm = LLM(model="gemini/gemini-2.5-pro", temperature=0.5)
+
+    # 💡 에이전트 프롬프트 강력하게 수정 (바보짓 방지)
+    planner = Agent(
+        role="시스템 아키텍트", goal="파일 구조와 기획안 작성",
+        backstory=f"최상위 폴더명('{os.path.basename(project_folder)}')은 파일 경로에 절대 쓰지 마.",
+        llm=gemini_llm, allow_delegation=False, max_iter=30
+    )
+    designer = Agent(
+        role="UI/UX 디자이너", goal="아름다운 웹 페이지 레이아웃(HTML/CSS) 설계",
+        backstory="HTML 요소에 클래스를 잘 붙여서 JS 연결을 쉽게 만들어.",
+        llm=gemini_llm, tools=[image_gen_tool, write_file_tool], allow_delegation=False, max_iter=30
+    )
+    developer = Agent(
+        role="파이썬 수석 개발자", goal="기능이 작동하는 백엔드/프론트엔드 실제 코드 작성",
+        backstory="""🚨 [매우 중요 규칙] 너는 절대 'Develop.txt' 같은 텍스트 파일 안에 파이썬이나 HTML 코드를 다 때려 넣으면 안 돼! 
+        반드시 'File Writer Tool'을 여러 번 반복해서 사용해서 `game_app.py`, `templates/index.html`, `static/script.js` 등 각각의 목적에 맞는 실제 파일들로 쪼개서 저장해야 해!""",
+        llm=gemini_llm, tools=[write_file_tool], allow_delegation=False, max_iter=40
+    )
+    qa_tester = Agent(
+        role="QA 테스터", goal="버그 찾기 및 직접 코드 수정",
+        backstory="네가 직접 'File Writer Tool'을 써서 에러 난 코드를 고쳐. 개발자에게 미루지 마!",
+        llm=gemini_llm, tools=[read_file_tool, write_file_tool], allow_delegation=False, max_iter=40
+    )
+
+    plan_task = Task(description=f"기획: {user_prompt}\n결과는 'output/Proposal.txt'로 저장해.", expected_output="기획서", agent=planner)
+    design_task = Task(description="기획을 보고 HTML/CSS 작성 및 각각 분리해서 저장해.", expected_output="UI 파일 저장", agent=designer)
+    
+    # 💡 코드 작성과 문서 작성의 명확한 분리
+    code_task = Task(
+        description="""1. HTML에 맞춰 실제 작동하는 Flask(py)와 JS 코드를 'File Writer Tool'을 여러 번 호출해 분리해서 저장해.
+        2. 🚨 코드 저장이 모두 다 끝난 후에, 아주 간략한 개발 요약 정보만 'output/Develop.txt' 파일로 저장해. (문서 안에 코드 통째로 넣기 금지!)""", 
+        expected_output="백엔드/JS 실제 파일 개별 저장 완료 및 요약 문서 저장", agent=developer
+    )
+    qa_task = Task(
+        description="""코드를 'File Read Tool'로 읽어보고 에러가 있으면 'File Writer Tool'로 직접 덮어써서 완벽히 고쳐. 
+        마지막에 검수 과정을 'output/QA.txt'로 저장해.""", 
+        expected_output="오류 수정 완료 및 QA문서 저장", agent=qa_tester
+    )
+
+    return Crew(agents=[planner, designer, developer, qa_tester], tasks=[plan_task, design_task, code_task, qa_task], verbose=True)
+
+# ==========================================
+# 3. 채팅 UI 및 자동 실행 로직 (Feature 1 & 3)
+# ==========================================
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+if prompt := st.chat_input("어떤 게임을 만들까요?"):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant"):
+        # 실시간 로그를 띄울 빈 공간 확보
+        log_expander = st.expander("📝 AI 작업 로그 실시간 보기", expanded=True)
+        log_container = log_expander.empty()
+        
+        # 파이썬 출력을 가로채기
+        original_stdout = sys.stdout
+        sys.stdout = StreamlitLogPrinter(log_container)
+
+        try:
+            my_crew = get_ai_crew(prompt)
+            result = my_crew.kickoff() # 작업 시작
+            
+            st.success(f"✅ 작업 완료! 저장 폴더: `{st.session_state.project_folder}`")
+            st.session_state.messages.append({"role": "assistant", "content": "코드 작성이 성공적으로 완료되었습니다!"})
+
+            # 작업 완료 후 사이드바에 파일 구조 보여주기
+            with st.sidebar:
+                st.success("📁 프로젝트 생성 완료")
+                st.code("\n".join(os.listdir(st.session_state.project_folder)))
+
+        except Exception as e:
+            st.error(f"작업 중 에러 발생: {e}")
+        
+        finally:
+            # 💡 [핵심] 작업이 끝나면 반드시 원래 출력으로 되돌려야 웹페이지가 안 멈춥니다.
+            sys.stdout = original_stdout
+
+# ==========================================
+# 4. 안전한 게임 서버 구동 UI (Feature 3)
+# ==========================================
+st.markdown("---")
+st.subheader("▶️ 완성된 게임 실행하기")
+
+# 저장 폴더 안에 파이썬 파일이 있는지 확인
+py_files = [f for f in os.listdir(st.session_state.project_folder) if f.endswith('.py')]
+
+if py_files:
+    # 가장 메인이 될 파이썬 파일 찾기
+    target_file = "game_app.py" if "game_app.py" in py_files else py_files[0]
+    st.info(f"실행 대기 중인 파일: **{target_file}**")
+    
+    col1, col2 = st.columns([1, 4])
+    with col1:
+        if st.button("🚀 게임 서버 켜기", type="primary"):
+            # 기존 서버가 켜져있다면 끄기
+            if "process" in st.session_state and st.session_state.process is not None:
+                st.session_state.process.terminate()
+            
+            # 서버를 백그라운드에서 구동
+            st.session_state.process = subprocess.Popen(
+                [sys.executable, target_file], 
+                cwd=st.session_state.project_folder
+            )
+            st.session_state.server_running = True
+
+    with col2:
+        if st.session_state.get("server_running", False):
+            st.success("✅ 서버가 구동되었습니다! 아래 링크를 클릭하세요.")
+            st.markdown("### 👉 [http://127.0.0.1:5000](http://127.0.0.1:5000) (새 창에서 열기)")
+            
+            if st.button("🛑 서버 끄기"):
+                st.session_state.process.terminate()
+                st.session_state.server_running = False
+                st.rerun()
+else:
+    st.write("아직 실행할 Python 코드가 만들어지지 않았습니다. 채팅창에 게임 제작을 지시해 보세요.")

@@ -1,0 +1,4 @@
+- Flask 백엔드(`game_app.py`): 기본 서버 설정 및 `index.html` 렌더링.
+- 프론트엔드(`templates/index.html`): 게임을 표시할 `<canvas>` 요소와 `game.js` 스크립트 파일을 포함.
+- 게임 로직(`static/js/game.js`): Canvas API를 사용하여 패들, 공, 벽돌을 그리고, 키보드 입력으로 패들을 조작하며, 충돌 감지 및 게임의 기본 규칙(점수, 생명)을 구현함.
+- 파일 구조: Flask 표준 구조에 따라 `templates` 및 `static/js` 폴더를 구성하여 파일을 분리 저장함.

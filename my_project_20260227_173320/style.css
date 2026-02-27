@@ -1,0 +1,201 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+:root {
+    --bg-color: #1a1a2e;
+    --primary-color: #e94560;
+    --secondary-color: #0f3460;
+    --font-color: #ffffff;
+    --paddle-color: #f0a500;
+    --ball-color: #f7f7f7;
+    --brick-color: #8a2be2;
+    --brick-durable-2-color: #4682b4;
+    --brick-durable-3-color: #2e8b57;
+    --brick-unbreakable-color: #6c757d;
+    --brick-item-color: #ffd700;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Press Start 2P', cursive;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background-color: var(--bg-color);
+    color: var(--font-color);
+}
+
+.game-container {
+    width: 800px;
+    max-width: 95vw;
+    border: 5px solid var(--secondary-color);
+    border-radius: 10px;
+    background-color: #000;
+    box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+    padding: 20px;
+    position: relative; /* 오버레이를 위한 기준점 */
+}
+
+.game-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 20px;
+    border-bottom: 3px dashed var(--secondary-color);
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+}
+
+.info-item span:first-child {
+    color: var(--primary-color);
+    margin-right: 10px;
+}
+
+.game-screen {
+    position: relative;
+    width: 100%;
+    height: 600px;
+    background-color: #16213e;
+    border: 2px solid var(--secondary-color);
+    overflow: hidden;
+}
+
+.brick-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    padding: 10px;
+}
+
+.brick {
+    height: 30px;
+    background-color: var(--brick-color);
+    border-radius: 3px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.5rem;
+    color: #fff;
+    box-shadow: inset 0 -4px rgba(0,0,0,0.2);
+}
+
+.brick-durable-2 { background-color: var(--brick-durable-2-color); }
+.brick-durable-3 { background-color: var(--brick-durable-3-color); }
+.brick-unbreakable { background-color: var(--brick-unbreakable-color); }
+.brick-item {
+    background-color: var(--brick-item-color);
+    color: #333;
+    font-weight: bold;
+}
+
+.ball {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background-color: var(--ball-color);
+    border-radius: 50%;
+    bottom: 50px;
+    left: calc(50% - 10px);
+    box-shadow: 0 0 10px #fff, 0 0 20px var(--primary-color);
+}
+
+.paddle {
+    position: absolute;
+    width: 120px;
+    height: 20px;
+    background-color: var(--paddle-color);
+    border-radius: 5px;
+    bottom: 20px;
+    left: calc(50% - 60px);
+    box-shadow: 0 0 15px var(--paddle-color);
+}
+
+/* --- Overlay Styles --- */
+.overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.85);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    z-index: 10;
+}
+
+.overlay-content {
+    background-color: var(--bg-color);
+    padding: 40px 60px;
+    border-radius: 10px;
+    border: 3px solid var(--primary-color);
+    box-shadow: 0 0 30px var(--primary-color);
+}
+
+.overlay-content h1 {
+    font-size: 3rem;
+    color: var(--primary-color);
+    margin-bottom: 20px;
+    text-shadow: 0 0 10px var(--primary-color);
+}
+
+.overlay-content p {
+    font-size: 1.5rem;
+    margin-bottom: 40px; /* 버튼과의 간격 확보 */
+}
+
+/* --- Button Styles --- */
+.button-container {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+}
+
+.btn {
+    font-family: 'Press Start 2P', cursive;
+    padding: 15px 30px;
+    border: none;
+    border-radius: 5px;
+    background-color: var(--primary-color);
+    color: var(--font-color);
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    box-shadow: 0 5px var(--secondary-color);
+    text-transform: uppercase;
+}
+
+.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px var(--secondary-color);
+    filter: brightness(1.1);
+}
+
+.btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 3px var(--secondary-color);
+}
+
+.btn-secondary {
+    background-color: var(--secondary-color);
+    box-shadow: 0 5px #000;
+}
+
+.btn-secondary:hover {
+    box-shadow: 0 7px #000;
+}
+
+.btn-secondary:active {
+    box-shadow: 0 3px #000;
+}
+
+/* --- Utility Class --- */
+.hidden {
+    display: none;
+}

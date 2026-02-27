@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Breaker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="game-info">
+            <div class="info-item">
+                <span>STAGE</span>
+                <span id="stage-display">1</span>
+            </div>
+            <div class="info-item">
+                <span>LIVES</span>
+                <span id="lives-display">3</span>
+            </div>
+        </div>
+        <div id="game-screen">
+            <!-- 게임 시작 화면 -->
+            <div class="game-overlay" id="game-start-screen">
+                <h1 class="game-title">STAR BREAKER</h1>
+                <button class="game-button" id="start-button">START GAME</button>
+            </div>
+
+            <!-- 스테이지 클리어 화면 -->
+            <div class="game-overlay hidden" id="stage-clear-screen">
+                <h2 class="congrats-message">STAGE CLEAR!</h2>
+                <div class="fireworks"></div>
+                <button class="game-button" id="next-stage-button">NEXT STAGE</button>
+            </div>
+
+            <!-- 게임 오버 화면 -->
+            <div class="game-overlay hidden" id="game-over-screen">
+                <h2 class="game-over-message">GAME OVER</h2>
+                <button class="game-button" id="restart-button">RESTART</button>
+            </div>
+
+            <div class="bricks-container">
+                <!-- JS가 벽돌을 동적으로 생성할 컨테이너 -->
+                <!-- 아래는 디자인을 위한 예시 벽돌입니다. -->
+                <div class="brick brick-normal" style="top: 60px; left: 60px;"></div>
+                <div class="brick brick-normal" style="top: 60px; left: 145px;"></div>
+                <div class="brick brick-item" style="top: 60px; left: 230px;"></div>
+                <div class="brick brick-strong" style="top: 100px; left: 60px;"></div>
+                <div class="brick brick-unbreakable" style="top: 100px; left: 145px;"></div>
+                <div class="brick brick-strong crack" style="top: 100px; left: 230px;"></div>
+            </div>
+            <div id="paddle"></div>
+            <div id="ball"></div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

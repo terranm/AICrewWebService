@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무한 벽돌깨기</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+        #gameContainer {
+            position: relative;
+            border: 2px solid #333;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        canvas {
+            display: block;
+            background-color: #000;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-align: center;
+        }
+        #startScreen {
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        #gameOverScreen {
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none; /* 초기에는 숨김 */
+        }
+        h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 5px #ff00ff;
+        }
+        h2 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        p {
+            font-size: 1.5em;
+            margin-bottom: 30px;
+        }
+        button {
+            font-size: 1.5em;
+            padding: 10px 30px;
+            cursor: pointer;
+            border: 2px solid white;
+            background-color: transparent;
+            color: white;
+            border-radius: 10px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        button:hover {
+            background-color: white;
+            color: black;
+        }
+        #stats {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            color: white;
+            font-size: 1.2em;
+            pointer-events: none; /* UI가 게임 입력을 방해하지 않도록 함 */
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="stats">
+            <div id="score">Score: 0</div>
+            <div id="lives">Lives: 3</div>
+        </div>
+        <div id="startScreen" class="ui-layer">
+            <h1>벽돌깨기</h1>
+            <button id="startButton">게임 시작</button>
+        </div>
+        <div id="gameOverScreen" class="ui-layer">
+            <h2>GAME OVER</h2>
+            <p id="finalScore">Your Score: 0</p>
+            <button id="restartButton">다시 시작</button>
+        </div>
+    </div>
+
+    <script>
+        // DOM 요소 가져오기
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startButton = document.getElementById('startButton');
+        const restartButton = document.getElementById('restartButton');
+        const scoreElement = document.getElementById('score');
+        const livesElement = document.getElementById('lives');
+        const finalScoreElement = document.getElementById('finalScore');
+
+        // 게임 변수
+        let score = 0;
+        let lives = 3;
+        let gameStarted = false;
+        let gameOver = false;
+        let rightPressed = false;
+        let leftPressed = false;
+
+        // 패들 설정
+        const paddle = {
+            height: 15,
+            width: 120,
+            x: canvas.width / 2 - 60,
+            speed: 10,
+            baseWidth: 120
+        };
+
+        // 공 설정
+        let balls = [];
+        const ballRadius = 10;
+        let baseBallSpeed = 4;
+
+        function createBall(x, y, dx, dy, isPowerBall = false) {
+            return {
+                x: x,
+                y: y,
+                radius: ballRadius,
+                speed: baseBallSpeed,
+                dx: dx,
+                dy: dy,
+                isPowerBall: isPowerBall
+            };
+        }
+
+        // 벽돌 설정
+        const brick = {
+            rowCount: 5,
+            columnCount: 10,
+            width: 75,
+            height: 20,
+            padding: 5,
+            offsetTop: 40,
+            offsetLeft: 20
+        };
+        let bricks = [];
+
+        // 아이템 설정
+        let items = [];
+        const itemTypes = ['extendPaddle', 'multiBall', 'powerBall', 'extraLife'];
+        const itemColors = {
+            extendPaddle: '#00ccff', // 파란색
+            multiBall: '#ffcc00',    // 노란색
+            powerBall: '#ff4444',    // 빨간색
+            extraLife: '#00ff7f'     // 초록색
+        };
+        const itemSize = 15;
+        let activeEffects = {
+            extendPaddle: { active: false, timer: 0 },
+            powerBall: { active: false, timer: 0 }
+        };
+        const effectDuration = 10000; // 10초
+
+        // 게임 타이머
+        let brickSpawnTimer = 0;
+        const brickSpawnInterval = 20000; // 20초마다 새 줄 추가
+        let difficultyTimer = 0;
+        const difficultyInterval = 30000; // 30초마다 난이도 상승
+
+        // --- 이벤트 리스너 ---
+        document.addEventListener('keydown', keyDownHandler);
+        document.addEventListener('keyup', keyUpHandler);
+        document.addEventListener('mousemove', mouseMoveHandler);
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', resetGame);
+
+        function keyDownHandler(e) {
+            if (e.key === 'Right' || e.key === 'ArrowRight') {
+                rightPressed = true;
+            } else if (e.key === 'Left' || e.key === 'ArrowLeft') {
+                leftPressed = true;
+            }
+        }
+
+        function keyUpHandler(e) {
+            if (e.key === 'Right' || e.key === 'ArrowRight') {
+                rightPressed = false;
+            } else if (e.key === 'Left' || e.key === 'ArrowLeft') {
+                leftPressed = false;
+            }
+        }
+
+        function mouseMoveHandler(e) {
+            const relativeX = e.clientX - canvas.getBoundingClientRect().left;
+            if (relativeX > 0 && relativeX < canvas.width) {
+                paddle.x = relativeX - paddle.width / 2;
+                if (paddle.x < 0) paddle.x = 0;
+                if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+            }
+        }
+
+        // --- 그리기 함수 ---
+        function drawPaddle() {
+            ctx.beginPath();
+            ctx.rect(paddle.x, canvas.height - paddle.height, paddle.width, paddle.height);
+            ctx.fillStyle = activeEffects.extendPaddle.active ? '#00ccff' : '#0095DD';
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        function drawBalls() {
+            balls.forEach(ball => {
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+                ctx.fillStyle = ball.isPowerBall ? '#ff4444' : '#ffffff';
+                ctx.fill();
+                ctx.closePath();
+            });
+        }
+
+        function drawBricks() {
+            bricks.forEach(column => {
+                column.forEach(b => {
+                    if (b.status > 0) {
+                        ctx.beginPath();
+                        ctx.rect(b.x, b.y, brick.width, brick.height);
+                        ctx.fillStyle = getBrickColor(b.type, b.durability);
+                        ctx.fill();
+                        ctx.closePath();
+
+                        // 아이템 블록 표시
+                        if (b.type === 'item') {
+                            ctx.fillStyle = 'white';
+                            ctx.font = '16px Arial';
+                            ctx.fillText('?', b.x + brick.width / 2 - 4, b.y + brick.height / 2 + 6);
+                        }
+                    }
+                });
+            });
+        }
+        
+        function getBrickColor(type, durability) {
+            switch (type) {
+                case 'unbreakable': return '#888888';
+                case 'item': return '#aa00aa';
+                case 'durable':
+                    if (durability === 2) return '#ff8c00'; // 주황
+                    return '#ffd700'; // 금색
+                default: return '#0095DD'; // 파랑
+            }
+        }
+
+        function drawItems() {
+            items.forEach(item => {
+                ctx.beginPath();
+                ctx.rect(item.x, item.y, itemSize, itemSize);
+                ctx.fillStyle = itemColors[item.type];
+                ctx.fill();
+                ctx.closePath();
+            });
+        }
+
+        function drawUI() {
+            scoreElement.textContent = `Score: ${score}`;
+            livesElement.textContent = `Lives: ${lives}`;
+        }
+
+        // --- 게임 로직 ---
+        function initBricks() {
+            bricks = [];
+            for (let c = 0; c < brick.columnCount; c++) {
+                bricks[c] = [];
+                for (let r = 0; r < brick.rowCount; r++) {
+                    const brickX = c * (brick.width + brick.padding) + brick.offsetLeft;
+                    const brickY = r * (brick.height + brick.padding) + brick.offsetTop;
+                    const rand = Math.random();
+                    let type = 'normal';
+                    let durability = 1;
+                    if (rand < 0.1) {
+                        type = 'unbreakable';
+                        durability = Infinity;
+                    } else if (rand < 0.25) {
+                        type = 'durable';
+                        durability = 2;
+                    } else if (rand < 0.35) {
+                        type = 'item';
+                    }
+                    bricks[c][r] = { x: brickX, y: brickY, status: 1, type: type, durability: durability };
+                }
+            }
+        }
+
+        function addNewBrickRow() {
+            // 기존 벽돌들을 한 줄씩 아래로 내림
+            bricks.forEach(column => {
+                column.forEach(b => {
+                    b.y += brick.height + brick.padding;
+                    // 벽돌이 바닥에 닿으면 게임 오버
+                    if (b.status > 0 && b.y + brick.height > canvas.height - paddle.height) {
+                        endGame();
+                    }
+                });
+            });
+
+            // 새로운 상단 줄 추가
+            for (let c = 0; c < brick.columnCount; c++) {
+                const brickX = c * (brick.width + brick.padding) + brick.offsetLeft;
+                const brickY = brick.offsetTop;
+                 const rand = Math.random();
+                let type = 'normal';
+                let durability = 1;
+                if (rand < 0.15) { // 파괴불가 블록 확률 증가
+                    type = 'unbreakable';
+                    durability = Infinity;
+                } else if (rand < 0.35) { // 내구도 블록 확률 증가
+                    type = 'durable';
+                    durability = 2;
+                } else if (rand < 0.5) { // 아이템 블록 확률 증가
+                    type = 'item';
+                }
+                bricks[c].unshift({ x: brickX, y: brickY, status: 1, type: type, durability: durability });
+            }
+        }
+
+        function collisionDetection() {
+            balls.forEach((ball, ballIndex) => {
+                // 벽 충돌
+                if (ball.x + ball.dx > canvas.width - ball.radius || ball.x + ball.dx < ball.radius) {
+                    ball.dx = -ball.dx;
+                }
+                if (ball.y + ball.dy < ball.radius) {
+                    ball.dy = -ball.dy;
+                } else if (ball.y + ball.dy > canvas.height - ball.radius) {
+                    // 패들 충돌
+                    if (ball.x > paddle.x && ball.x < paddle.x + paddle.width) {
+                        ball.dy = -ball.dy;
+                        // 패들 중앙에서 얼마나 떨어져 맞았는지에 따라 dx값 변경
+                        let collidePoint = ball.x - (paddle.x + paddle.width / 2);
+                        ball.dx = collidePoint * 0.1;
+                    } else {
+                        // 공 놓침
+                        balls.splice(ballIndex, 1);
+                        if (balls.length === 0) {
+                            lives--;
+                            if (lives <= 0) {
+                                endGame();
+                            } else {
+                                resetBallAndPaddle();
+                            }
+                        }
+                    }
+                }
+
+                // 벽돌 충돌
+                for (let c = 0; c < brick.columnCount; c++) {
+                    for (let r = 0; r < bricks[c].length; r++) {
+                        const b = bricks[c][r];
+                        if (b.status > 0) {
+                            if (
+                                ball.x > b.x &&
+                                ball.x < b.x + brick.width &&
+                                ball.y > b.y &&
+                                ball.y < b.y + brick.height
+                            ) {
+                                // 파괴 불가 벽돌: 모든 공이 튕겨나감
+                                if (b.type === 'unbreakable') {
+                                    ball.dy = -ball.dy;
+                                    return; // 이 공에 대한 충돌 검사 종료
+                                }
+
+                                // 파괴 가능 벽돌 처리
+                                b.durability--;
+                                if (b.durability <= 0) {
+                                    b.status = 0;
+                                    score += 10;
+                                    if (b.type === 'durable') score += 10; // 추가 점수
+                                    
+                                    // 아이템 드롭
+                                    if (b.type === 'item') {
+                                        const itemType = itemTypes[Math.floor(Math.random() * itemTypes.length)];
+                                        items.push({ x: b.x + brick.width / 2, y: b.y, type: itemType, dy: 2 });
+                                    }
+                                }
+
+                                // 일반 공은 튕겨나가고, 파워볼은 관통
+                                if (!ball.isPowerBall) {
+                                    ball.dy = -ball.dy;
+                                    return; // 이 공에 대한 충돌 검사 종료
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function itemCollection() {
+            items.forEach((item, index) => {
+                item.y += item.dy;
+                // 패들과 아이템 충돌
+                if (
+                    item.y > canvas.height - paddle.height - itemSize &&
+                    item.x > paddle.x &&
+                    item.x < paddle.x + paddle.width
+                ) {
+                    activateItem(item.type);
+                    items.splice(index, 1);
+                }
+                // 아이템이 화면 밖으로 나감
+                if (item.y > canvas.height) {
+                    items.splice(index, 1);
+                }
+            });
+        }
+
+        function activateItem(type) {
+            switch (type) {
+                case 'extendPaddle':
+                    paddle.width = paddle.baseWidth * 1.5;
+                    activeEffects.extendPaddle.active = true;
+                    activeEffects.extendPaddle.timer = effectDuration;
+                    break;
+                case 'multiBall':
+                    if (balls.length > 0) {
+                        const sourceBall = balls[0]; // 첫 번째 공을 기준으로 삼음
+                        // 2개의 공을 추가
+                        balls.push(createBall(sourceBall.x, sourceBall.y, -sourceBall.dx, sourceBall.dy, sourceBall.isPowerBall));
+                        balls.push(createBall(sourceBall.x, sourceBall.y, sourceBall.dx * 0.5, -sourceBall.dy, sourceBall.isPowerBall));
+                    }
+                    break;
+                case 'powerBall':
+                    balls.forEach(ball => ball.isPowerBall = true);
+                    activeEffects.powerBall.active = true;
+                    activeEffects.powerBall.timer = effectDuration;
+                    break;
+                case 'extraLife':
+                    lives++;
+                    break;
+            }
+        }
+
+        function updateEffects(deltaTime) {
+            // 패들 확장 효과
+            if (activeEffects.extendPaddle.active) {
+                activeEffects.extendPaddle.timer -= deltaTime;
+                if (activeEffects.extendPaddle.timer <= 0) {
+                    activeEffects.extendPaddle.active = false;
+                    paddle.width = paddle.baseWidth;
+                }
+            }
+            // 파워볼 효과
+            if (activeEffects.powerBall.active) {
+                activeEffects.powerBall.timer -= deltaTime;
+                if (activeEffects.powerBall.timer <= 0) {
+                    activeEffects.powerBall.active = false;
+                    balls.forEach(ball => ball.isPowerBall = false);
+                }
+            }
+        }
+
+        function updateGameTimers(deltaTime) {
+            // 벽돌 생성 타이머
+            brickSpawnTimer += deltaTime;
+            if (brickSpawnTimer >= brickSpawnInterval) {
+                brickSpawnTimer = 0;
+                addNewBrickRow();
+            }
+
+            // 난이도 상승 타이머
+            difficultyTimer += deltaTime;
+            if (difficultyTimer >= difficultyInterval) {
+                difficultyTimer = 0;
+                baseBallSpeed += 0.5;
+                balls.forEach(ball => {
+                    // 현재 방향을 유지하면서 속도만 증가
+                    const currentSpeed = Math.sqrt(ball.dx * ball.dx + ball.dy * ball.dy);
+                    if (currentSpeed > 0) { // 0으로 나누는 것을 방지
+                        const speedRatio = baseBallSpeed / currentSpeed;
+                        ball.dx *= speedRatio;
+                        ball.dy *= speedRatio;
+                    }
+                });
+            }
+        }
+
+        function movePaddle() {
+            if (rightPressed && paddle.x < canvas.width - paddle.width) {
+                paddle.x += paddle.speed;
+            } else if (leftPressed && paddle.x > 0) {
+                paddle.x -= paddle.speed;
+            }
+        }
+
+        function moveBalls() {
+            balls.forEach(ball => {
+                ball.x += ball.dx;
+                ball.y += ball.dy;
+            });
+        }
+
+        function resetBallAndPaddle() {
+            paddle.x = (canvas.width - paddle.width) / 2;
+            const initialAngle = Math.random() * Math.PI / 2 + Math.PI / 4; // 45도 ~ 135도 사이
+            const dx = Math.cos(initialAngle) * baseBallSpeed;
+            const dy = -Math.sin(initialAngle) * baseBallSpeed;
+            balls = [createBall(canvas.width / 2, canvas.height - 30, dx, dy)];
+        }
+
+        function resetGame() {
+            score = 0;
+            lives = 3;
+            baseBallSpeed = 4;
+            brickSpawnTimer = 0;
+            difficultyTimer = 0;
+            items = [];
+            
+            // 모든 효과 초기화
+            activeEffects.extendPaddle = { active: false, timer: 0 };
+            activeEffects.powerBall = { active: false, timer: 0 };
+            paddle.width = paddle.baseWidth;
+
+            initBricks();
+            resetBallAndPaddle();
+            
+            gameOver = false;
+            gameStarted = true;
+            
+            gameOverScreen.style.display = 'none';
+            startScreen.style.display = 'none';
+            
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            resetGame();
+        }
+
+        function endGame() {
+            gameOver = true;
+            gameStarted = false;
+            finalScoreElement.textContent = `Your Score: ${score}`;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // --- 메인 게임 루프 ---
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            if (gameOver) return;
+
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawBricks();
+            drawPaddle();
+            drawBalls();
+            drawItems();
+            drawUI();
+
+            movePaddle();
+            moveBalls();
+            collisionDetection();
+            itemCollection();
+            updateEffects(deltaTime);
+            updateGameTimers(deltaTime);
+
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 초기 화면 그리기
+        function showInitialScreen() {
+             ctx.clearRect(0, 0, canvas.width, canvas.height);
+             startScreen.style.display = 'flex';
+        }
+
+        showInitialScreen();
+
+    </script>
+</body>
+</html>

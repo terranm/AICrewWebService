@@ -1,0 +1,532 @@
+# ArtBlock: Development Plan & Code
+# Senior Developer: (You)
+# This file contains the complete backend and frontend code based on the project proposal.
+
+# ===================================================================================
+# 1. Backend (Python - Flask)
+# 역할: 게임 클라이언트(HTML, CSS, JS)를 브라우저에 제공하는 웹 서버.
+# 실행: python app.py
+# 접속: http://127.0.0.1:5000
+# ===================================================================================
+
+# -----------------------------------------------------------------------------------
+# 파일명: app.py
+# -----------------------------------------------------------------------------------
+from flask import Flask, render_template
+
+app = Flask(__name__, static_folder='static', template_folder='templates')
+
+@app.route('/')
+def index():
+    """
+    메인 게임 페이지를 렌더링합니다.
+    """
+    return render_template('index.html')
+
+if __name__ == '__main__':
+    app.run(debug=True)
+
+# ===================================================================================
+# 2. Frontend (HTML, CSS, JavaScript)
+# 역할: 실제 게임이 실행되는 클라이언트 사이드 코드.
+# 구조:
+#   - templates/index.html : 게임의 기본 골격
+#   - static/css/style.css : 네온 아트 스타일 시트
+#   - static/js/game.js    : 핵심 게임 로직
+# ===================================================================================
+
+# -----------------------------------------------------------------------------------
+# 파일명: templates/index.html
+# -----------------------------------------------------------------------------------
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArtBlock</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="ui-layer">
+            <div id="startScreen" class="glassmorphism show">
+                <h1>ArtBlock</h1>
+                <p>A Neon-Art Brick Breaker</p>
+                <button id="startButton">START GAME</button>
+            </div>
+            <div id="gameOverScreen" class="glassmorphism">
+                <h2>GAME OVER</h2>
+                <p>Your Score: <span id="finalScore">0</span></p>
+                <button id="restartButton">RESTART</button>
+            </div>
+        </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+</body>
+</html>
+
+# -----------------------------------------------------------------------------------
+# 파일명: static/css/style.css
+# -----------------------------------------------------------------------------------
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+body {
+    margin: 0;
+    background-color: #0d0221;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: 'Orbitron', sans-serif;
+    color: #f0f0f0;
+    overflow: hidden;
+}
+
+#game-container {
+    position: relative;
+    box-shadow: 0 0 30px rgba(76, 201, 240, 0.5), 0 0 60px rgba(247, 4, 136, 0.5);
+}
+
+canvas {
+    background-color: #000;
+    display: block;
+    border: 2px solid #4cc9f0; /* Neon Blue Border */
+}
+
+#ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none; /* UI가 게임 입력을 방해하지 않도록 함 */
+}
+
+.glassmorphism {
+    background: rgba(13, 2, 33, 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 15px;
+    padding: 40px;
+    text-align: center;
+    display: none; /* 기본적으로 숨김 */
+    flex-direction: column;
+    align-items: center;
+    pointer-events: all; /* 이 UI는 클릭 가능해야 함 */
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+}
+
+.glassmorphism.show {
+    display: flex;
+}
+
+h1, h2 {
+    margin-top: 0;
+    font-size: 3rem;
+    color: #fff;
+    text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px #f70488, 0 0 30px #f70488, 0 0 40px #f70488;
+}
+
+p {
+    font-size: 1.2rem;
+    color: #f0f0f0;
+    text-shadow: 0 0 5px #4cc9f0;
+}
+
+button {
+    margin-top: 20px;
+    padding: 15px 30px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #fff;
+    background: transparent;
+    border: 2px solid #4cc9f0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    box-shadow: 0 0 10px #4cc9f0, inset 0 0 10px #4cc9f0;
+}
+
+button:hover {
+    background: #4cc9f0;
+    color: #0d0221;
+    box-shadow: 0 0 20px #4cc9f0, 0 0 30px #4cc9f0;
+}
+
+
+# -----------------------------------------------------------------------------------
+# 파일명: static/js/game.js
+# -----------------------------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+    // --- DOM 요소 가져오기 ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const startButton = document.getElementById('startButton');
+    const restartButton = document.getElementById('restartButton');
+    const finalScoreSpan = document.getElementById('finalScore');
+
+    // --- 게임 상태 변수 ---
+    let score = 0;
+    let lives = 3;
+    let gameRunning = false;
+    let animationFrameId;
+
+    // --- 네온 색상 팔레트 ---
+    const colors = {
+        paddle: '#4cc9f0', // Neon Blue
+        ball: '#f9c80e',   // Neon Yellow
+        brick: ['#f72585', '#b5179e', '#7209b7'], // Magenta, Purple
+        text: '#ffffff',
+        particle: ['#f72585', '#4cc9f0', '#f9c80e']
+    };
+
+    // --- 게임 객체 정의 ---
+    // 패들
+    const paddle = {
+        width: 120,
+        height: 15,
+        x: (canvas.width - 120) / 2,
+        y: canvas.height - 30,
+        speed: 8,
+        dx: 0
+    };
+
+    // 공
+    const ball = {
+        radius: 10,
+        x: canvas.width / 2,
+        y: canvas.height - 45,
+        speed: 5,
+        dx: 4,
+        dy: -4
+    };
+
+    // 벽돌
+    const brickInfo = {
+        rowCount: 5,
+        columnCount: 9,
+        width: 75,
+        height: 20,
+        padding: 10,
+        offsetTop: 40,
+        offsetLeft: 30
+    };
+    let bricks = [];
+
+    // 파티클
+    let particles = [];
+
+    // --- 사운드 객체 (경로는 추후 실제 파일로 변경) ---
+    const sounds = {
+        // brickHit: new Audio('assets/sounds/brick_hit.wav'),
+        // paddleHit: new Audio('assets/sounds/paddle_hit.wav'),
+        // wallHit: new Audio('assets/sounds/wall_hit.wav'),
+        // gameOver: new Audio('assets/sounds/game_over.wav')
+    };
+    // 사운드 재생 함수 (실제 오디오 객체가 있을 때 주석 해제)
+    function playSound(sound) {
+        // if (sound) {
+        //     sound.currentTime = 0;
+        //     sound.play();
+        // }
+    }
+
+    // --- 그리기 함수 ---
+    function applyNeonEffect(color, blur = 15) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = blur;
+    }
+
+    function clearNeonEffect() {
+        ctx.shadowBlur = 0;
+    }
+
+    function drawPaddle() {
+        ctx.beginPath();
+        ctx.rect(paddle.x, paddle.y, paddle.width, paddle.height);
+        applyNeonEffect(colors.paddle);
+        ctx.fillStyle = colors.paddle;
+        ctx.fill();
+        ctx.closePath();
+        clearNeonEffect();
+    }
+
+    function drawBall() {
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        applyNeonEffect(colors.ball, 20);
+        ctx.fillStyle = colors.ball;
+        ctx.fill();
+        ctx.closePath();
+        clearNeonEffect();
+    }
+
+    function drawBricks() {
+        bricks.forEach(column => {
+            column.forEach(brick => {
+                if (brick.status > 0) {
+                    ctx.beginPath();
+                    ctx.rect(brick.x, brick.y, brickInfo.width, brickInfo.height);
+                    const color = colors.brick[brick.health - 1] || colors.brick[0];
+                    applyNeonEffect(color);
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                    ctx.closePath();
+                    clearNeonEffect();
+                }
+            });
+        });
+    }
+
+    function drawScore() {
+        ctx.font = '20px Orbitron';
+        applyNeonEffect(colors.text, 10);
+        ctx.fillStyle = colors.text;
+        ctx.fillText(`Score: ${score}`, 8, 25);
+        clearNeonEffect();
+    }
+
+    function drawLives() {
+        ctx.font = '20px Orbitron';
+        applyNeonEffect(colors.text, 10);
+        ctx.fillStyle = colors.text;
+        ctx.fillText(`Lives: ${lives}`, canvas.width - 85, 25);
+        clearNeonEffect();
+    }
+
+    // 파티클 생성 및 그리기
+    function createParticles(x, y, color) {
+        for (let i = 0; i < 15; i++) {
+            particles.push({
+                x: x,
+                y: y,
+                radius: Math.random() * 3 + 1,
+                color: color,
+                dx: (Math.random() - 0.5) * 4,
+                dy: (Math.random() - 0.5) * 4,
+                life: 30 // 30 프레임 동안 생존
+            });
+        }
+    }
+
+    function drawParticles() {
+        particles.forEach((p, index) => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            applyNeonEffect(p.color, 10);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+            ctx.closePath();
+            clearNeonEffect();
+
+            p.x += p.dx;
+            p.y += p.dy;
+            p.life--;
+
+            if (p.life <= 0) {
+                particles.splice(index, 1);
+            }
+        });
+    }
+
+    // --- 게임 로직 함수 ---
+    function initBricks() {
+        bricks = [];
+        for (let c = 0; c < brickInfo.columnCount; c++) {
+            bricks[c] = [];
+            for (let r = 0; r < brickInfo.rowCount; r++) {
+                const x = c * (brickInfo.width + brickInfo.padding) + brickInfo.offsetLeft;
+                const y = r * (brickInfo.height + brickInfo.padding) + brickInfo.offsetTop;
+                // 강화 벽돌 구현: 3, 4번째 줄은 내구도 2, 5번째 줄은 내구도 3
+                let health = 1;
+                if (r >= 2) health = 2;
+                if (r >= 4) health = 3;
+
+                bricks[c][r] = { x, y, status: 1, health: health };
+            }
+        }
+    }
+
+    function movePaddle() {
+        paddle.x += paddle.dx;
+        if (paddle.x < 0) paddle.x = 0;
+        if (paddle.x + paddle.width > canvas.width) {
+            paddle.x = canvas.width - paddle.width;
+        }
+    }
+
+    function moveBall() {
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        // 벽 충돌 (좌/우)
+        if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+            ball.dx *= -1;
+            playSound(sounds.wallHit);
+        }
+        // 벽 충돌 (상)
+        if (ball.y - ball.radius < 0) {
+            ball.dy *= -1;
+            playSound(sounds.wallHit);
+        }
+        // 바닥 충돌 (생명 감소)
+        if (ball.y + ball.radius > canvas.height) {
+            lives--;
+            if (lives <= 0) {
+                gameOver();
+            } else {
+                resetBallAndPaddle();
+            }
+        }
+
+        // 패들 충돌
+        if (
+            ball.x > paddle.x &&
+            ball.x < paddle.x + paddle.width &&
+            ball.y + ball.radius > paddle.y
+        ) {
+            ball.dy = -ball.speed;
+            playSound(sounds.paddleHit);
+        }
+    }
+
+    function collisionDetection() {
+        bricks.forEach(column => {
+            column.forEach(brick => {
+                if (brick.status > 0) {
+                    if (
+                        ball.x > brick.x &&
+                        ball.x < brick.x + brickInfo.width &&
+                        ball.y > brick.y &&
+                        ball.y < brick.y + brickInfo.height
+                    ) {
+                        ball.dy *= -1;
+                        brick.health--;
+                        
+                        const brickColor = colors.brick[brick.health] || colors.brick[0];
+                        createParticles(ball.x, ball.y, brickColor);
+                        playSound(sounds.brickHit);
+
+                        if (brick.health <= 0) {
+                            brick.status = 0;
+                            score += 10;
+                        }
+
+                        if (isLevelComplete()) {
+                            alert("LEVEL CLEAR! (다음 레벨 기능은 여기에 추가)");
+                            // 다음 레벨 로직 (예: resetGame(true))
+                            resetGame(true);
+                        }
+                    }
+                }
+            });
+        });
+    }
+    
+    function isLevelComplete() {
+        for (let c = 0; c < brickInfo.columnCount; c++) {
+            for (let r = 0; r < brickInfo.rowCount; r++) {
+                if (bricks[c][r].status > 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    function resetBallAndPaddle() {
+        paddle.x = (canvas.width - paddle.width) / 2;
+        ball.x = canvas.width / 2;
+        ball.y = canvas.height - 45;
+        ball.dx = 4 * (Math.random() > 0.5 ? 1 : -1);
+        ball.dy = -4;
+    }
+
+    function resetGame(keepScoreAndLives = false) {
+        if (!keepScoreAndLives) {
+            score = 0;
+            lives = 3;
+        }
+        resetBallAndPaddle();
+        initBricks();
+    }
+
+    function startGame() {
+        if (gameRunning) return;
+        gameRunning = true;
+        startScreen.classList.remove('show');
+        gameOverScreen.classList.remove('show');
+        resetGame();
+        gameLoop();
+    }
+
+    function gameOver() {
+        gameRunning = false;
+        cancelAnimationFrame(animationFrameId);
+        finalScoreSpan.textContent = score;
+        gameOverScreen.classList.add('show');
+        playSound(sounds.gameOver);
+    }
+    
+    // --- 메인 게임 루프 ---
+    function gameLoop() {
+        // 화면 클리어
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 그리기
+        drawBricks();
+        drawPaddle();
+        drawBall();
+        drawParticles();
+        drawScore();
+        drawLives();
+
+        // 로직 업데이트
+        movePaddle();
+        moveBall();
+        collisionDetection();
+
+        if (gameRunning) {
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+    }
+
+    // --- 이벤트 리스너 ---
+    function mouseMoveHandler(e) {
+        const relativeX = e.clientX - canvas.offsetLeft;
+        if (relativeX > 0 && relativeX < canvas.width) {
+            paddle.x = relativeX - paddle.width / 2;
+        }
+    }
+
+    function keyDownHandler(e) {
+        if (e.key === 'Right' || e.key === 'ArrowRight') {
+            paddle.dx = paddle.speed;
+        } else if (e.key === 'Left' || e.key === 'ArrowLeft') {
+            paddle.dx = -paddle.speed;
+        }
+    }
+
+    function keyUpHandler(e) {
+        if (e.key === 'Right' || e.key === 'ArrowRight' || e.key === 'Left' || e.key === 'ArrowLeft') {
+            paddle.dx = 0;
+        }
+    }
+
+    document.addEventListener('mousemove', mouseMoveHandler);
+    document.addEventListener('keydown', keyDownHandler);
+    document.addEventListener('keyup', keyUpHandler);
+
+    startButton.addEventListener('click', startGame);
+    restartButton.addEventListener('click', startGame);
+});

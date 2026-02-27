@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>벽돌깨기 - Endless Mode</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <!-- 메인 화면 오버레이 -->
+        <div id="main-menu-overlay" class="overlay">
+            <div class="overlay-content">
+                <h1>벽돌깨기</h1>
+                <p>최고 점수: <span id="high-score">0</span></p>
+                <button id="start-game-btn" class="btn">게임 시작</button>
+            </div>
+        </div>
+
+        <!-- 게임 플레이 영역 (초기에는 숨김) -->
+        <div id="game-board" class="hidden">
+            <header class="game-info">
+                <div class="info-item">
+                    <span>SCORE</span>
+                    <span id="score">0</span>
+                </div>
+                <div class="info-item">
+                    <span>LIFE</span>
+                    <span id="lives">❤️❤️❤️</span>
+                </div>
+            </header>
+
+            <main class="game-screen">
+                <div class="brick-grid">
+                    <!-- JavaScript로 벽돌 동적 생성 -->
+                </div>
+
+                <div class="ball"></div>
+                <div class="paddle"></div>
+
+                <!-- 게임 오버 오버레이 -->
+                <div id="game-over-overlay" class="overlay hidden">
+                    <div class="overlay-content">
+                        <h1>GAME OVER</h1>
+                        <p>최종 점수: <span id="final-score">0</span></p>
+                        <div class="button-container">
+                            <button id="restart-btn" class="btn">다시 시작</button>
+                            <button id="main-menu-btn" class="btn btn-secondary">메인으로</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    <!-- <script src="script.js"></script> -->
+</body>
+</html>

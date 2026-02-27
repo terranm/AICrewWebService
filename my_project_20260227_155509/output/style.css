@@ -1,0 +1,142 @@
+/* 변수 정의: 네온 색상, 폰트 등 */
+:root {
+    --color-bg: #0d0221;
+    --color-magenta: #f0f;
+    --color-cyan: #0ff;
+    --color-yellow: #ff0;
+    --font-main: 'Orbitron', sans-serif;
+}
+
+/* 기본 스타일 리셋 및 배경 설정 */
+body {
+    background-color: var(--color-bg);
+    color: white;
+    font-family: var(--font-main);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+}
+
+/* 게임 전체 컨테이너: 게임 영역의 크기와 위치를 결정 */
+#game-container {
+    position: relative;
+    width: 600px; /* 게임 영역 너비 */
+    height: 800px; /* 게임 영역 높이 */
+    background-color: #000;
+    border: 3px solid var(--color-cyan);
+    box-shadow: 0 0 20px var(--color-cyan), inset 0 0 15px rgba(0, 255, 255, 0.3);
+    overflow: hidden; /* 공이 밖으로 나가지 않도록 */
+}
+
+/* UI 오버레이: 글래스모피즘 효과 적용 */
+#game-ui {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80%;
+    padding: 40px;
+    background: rgba(13, 2, 33, 0.5); /* 반투명 배경 */
+    backdrop-filter: blur(10px); /* 블러 효과 */
+    border-radius: 20px;
+    border: 2px solid rgba(0, 255, 255, 0.5);
+    box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+    text-align: center;
+    z-index: 10; /* 다른 요소들 위에 표시 */
+}
+
+/* 네온 텍스트 효과 */
+.title {
+    font-size: 4rem;
+    color: #fff;
+    text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px var(--color-magenta), 0 0 30px var(--color-magenta), 0 0 40px var(--color-magenta);
+    margin: 0;
+}
+
+.subtitle {
+    font-size: 1.2rem;
+    color: var(--color-cyan);
+    text-shadow: 0 0 5px var(--color-cyan), 0 0 10px var(--color-cyan);
+    margin-top: 10px;
+    margin-bottom: 40px;
+    letter-spacing: 2px;
+}
+
+/* 네온 버튼 효과 */
+#start-button {
+    font-family: var(--font-main);
+    background-color: transparent;
+    border: 2px solid var(--color-yellow);
+    color: var(--color-yellow);
+    padding: 15px 30px;
+    font-size: 1.5rem;
+    border-radius: 10px;
+    cursor: pointer;
+    text-shadow: 0 0 5px var(--color-yellow), 0 0 10px var(--color-yellow);
+    box-shadow: 0 0 10px var(--color-yellow), inset 0 0 10px var(--color-yellow);
+    transition: all 0.3s ease;
+}
+
+#start-button:hover {
+    background-color: var(--color-yellow);
+    color: var(--color-bg);
+    box-shadow: 0 0 20px var(--color-yellow), inset 0 0 5px var(--color-yellow);
+    text-shadow: none;
+}
+
+/* 벽돌 컨테이너: 그리드 레이아웃 */
+#brick-container {
+    padding: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+    gap: 10px;
+}
+
+/* 네온 벽돌 스타일 */
+.brick {
+    height: 25px;
+    border-radius: 5px;
+    transition: all 0.1s ease-out;
+}
+
+.brick-magenta {
+    background-color: var(--color-magenta);
+    box-shadow: 0 0 5px var(--color-magenta), 0 0 10px var(--color-magenta), inset 0 0 5px rgba(255, 255, 255, 0.7);
+}
+.brick-cyan {
+    background-color: var(--color-cyan);
+    box-shadow: 0 0 5px var(--color-cyan), 0 0 10px var(--color-cyan), inset 0 0 5px rgba(255, 255, 255, 0.7);
+}
+.brick-yellow {
+    background-color: var(--color-yellow);
+    box-shadow: 0 0 5px var(--color-yellow), 0 0 10px var(--color-yellow), inset 0 0 5px rgba(255, 255, 255, 0.7);
+}
+
+/* 패들 스타일 */
+#paddle {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 20px;
+    background-color: var(--color-magenta);
+    border-radius: 10px;
+    box-shadow: 0 0 10px var(--color-magenta), 0 0 20px var(--color-magenta);
+}
+
+/* 공 스타일 */
+#ball {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 20px;
+    background-color: var(--color-yellow);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--color-yellow), 0 0 20px var(--color-yellow);
+}

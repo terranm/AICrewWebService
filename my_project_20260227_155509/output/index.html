@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArtBlock</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- 게임 전체를 감싸는 컨테이너 -->
+    <div id="game-container">
+        <!-- 게임 시작 전/후에 보여질 UI 오버레이 (글래스모피즘 적용) -->
+        <div id="game-ui">
+            <h1 class="title">ARTBLOCK</h1>
+            <p class="subtitle">NEON-LIT BREAKOUT</p>
+            <button id="start-button">START GAME</button>
+        </div>
+
+        <!-- 벽돌들이 위치할 그리드 -->
+        <div id="brick-container">
+            <!-- JS로 동적 생성될 벽돌 예시 -->
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-cyan"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-cyan"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-cyan"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-cyan"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-cyan"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-cyan"></div>
+            <div class="brick brick-yellow"></div>
+            <div class="brick brick-magenta"></div>
+            <div class="brick brick-cyan"></div>
+        </div>
+
+        <!-- 게임 플레이 요소 -->
+        <div id="paddle"></div>
+        <div id="ball"></div>
+    </div>
+
+    <!-- JS 파일은 여기에 연결됩니다 -->
+    <!-- <script src="script.js"></script> -->
+</body>
+</html>
